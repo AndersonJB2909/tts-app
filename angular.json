@@ -60,7 +60,8 @@
               "buildTarget": "tts-app:build:production"
             },
             "development": {
-              "buildTarget": "tts-app:build:development"
+              "buildTarget": "tts-app:build:development",
+              "proxyConfig": "proxy.conf.json"
             }
           },
           "defaultConfiguration": "development"

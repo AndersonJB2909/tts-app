@@ -24,7 +24,7 @@
     <div class="form-group">
       <label for="voice-select">Voz</label>
       <select id="voice-select" (change)="onVoiceChange($event)">
-        @for (voice of tts.voices(); track voice.id; let i = $index) {
+        @for (voice of tts.voices(); track voice.name; let i = $index) {
           <option [value]="i">{{ voice.name }} ({{ voice.lang }})</option>
         }
       </select>
@@ -55,15 +55,10 @@
         (click)="speak()"
         title="Reproducir"
       >
-        @if (tts.isLoading()) {
-          <span class="spinner"></span>
-          Cargando…
-        } @else {
-          <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
-            <path d="M8 5v14l11-7z"/>
-          </svg>
-          Reproducir
-        }
+        <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+        Reproducir
       </button>
 
       <button
@@ -105,18 +100,24 @@
         class="btn btn-save"
         [disabled]="!canSave()"
         (click)="saveAudio()"
-        title="Guardar como MP3"
+        title="Grabar audio del sistema"
       >
-        @if (tts.isLoading()) {
-          <span class="spinner"></span>
-          Descargando…
+        @if (tts.isRecording()) {
+          <span class="rec-dot"></span>
+          Grabando…
         } @else {
           <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
             <path d="M12 16l-5-5 1.41-1.41L11 13.17V4h2v9.17l2.59-2.58L17 11l-5 5zm-7 3h14v2H5v-2z"/>
           </svg>
-          Guardar MP3
+          Grabar y guardar
         }
       </button>
+
+      <ol class="save-steps">
+        <li>En el diálogo elige <strong>Toda la pantalla</strong></li>
+        <li>Activa <strong>"Compartir audio del sistema"</strong></li>
+        <li>Haz clic en <strong>Compartir</strong> — la grabación empieza automáticamente</li>
+      </ol>
     </div>
 
     @if (tts.error()) {
