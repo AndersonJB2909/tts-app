@@ -1,134 +1,136 @@
 import { Injectable, signal } from '@angular/core';
 
+export interface TtsVoice {
+  id: string;
+  name: string;
+  lang: string;
+}
+
+const SPANISH_VOICES: TtsVoice[] = [
+  { id: 'Lucia',    name: 'Lucía',     lang: 'es-ES' },
+  { id: 'Conchita', name: 'Conchita',  lang: 'es-ES' },
+  { id: 'Enrique',  name: 'Enrique',   lang: 'es-ES' },
+  { id: 'Mia',      name: 'Mia',       lang: 'es-MX' },
+  { id: 'Lupe',     name: 'Lupe',      lang: 'es-US' },
+  { id: 'Penelope', name: 'Penélope',  lang: 'es-US' },
+  { id: 'Miguel',   name: 'Miguel',    lang: 'es-US' },
+];
+
+const API_BASE = 'https://api.streamelements.com/kappa/v2/speech';
+const MAX_CHARS = 500;
+
 @Injectable({ providedIn: 'root' })
 export class TtsService {
-  readonly isSupported = 'speechSynthesis' in window;
+  private audio: HTMLAudioElement | null = null;
+  private currentBlobUrl: string | null = null;
 
-  private readonly _voices = signal<SpeechSynthesisVoice[]>([]);
+  private readonly _voices = signal<TtsVoice[]>(SPANISH_VOICES);
   private readonly _isSpeaking = signal(false);
   private readonly _isPaused = signal(false);
-  private readonly _isRecording = signal(false);
-  private readonly _recordingError = signal('');
+  private readonly _isLoading = signal(false);
+  private readonly _error = signal('');
 
   readonly voices = this._voices.asReadonly();
   readonly isSpeaking = this._isSpeaking.asReadonly();
   readonly isPaused = this._isPaused.asReadonly();
-  readonly isRecording = this._isRecording.asReadonly();
-  readonly recordingError = this._recordingError.asReadonly();
+  readonly isLoading = this._isLoading.asReadonly();
+  readonly error = this._error.asReadonly();
 
-  constructor() {
-    if (!this.isSupported) return;
-
-    const loadVoices = () => {
-      const v = window.speechSynthesis.getVoices().filter(v => v.lang.startsWith('es') && v.localService);
-      if (v.length > 0) this._voices.set(v);
-    };
-
-    loadVoices();
-    window.speechSynthesis.onvoiceschanged = loadVoices;
+  private buildUrl(text: string, voiceId: string): string {
+    return `${API_BASE}?voice=${voiceId}&text=${encodeURIComponent(text)}`;
   }
 
-  speak(text: string, voice: SpeechSynthesisVoice | null, rate = 1): void {
-    if (!this.isSupported || !text.trim()) return;
-    window.speechSynthesis.cancel();
-
-    const utterance = new SpeechSynthesisUtterance(text);
-    if (voice) utterance.voice = voice;
-    utterance.rate = rate;
-
-    utterance.onstart = () => {
-      this._isSpeaking.set(true);
-      this._isPaused.set(false);
-    };
-    utterance.onend = () => {
-      this._isSpeaking.set(false);
-      this._isPaused.set(false);
-    };
-    utterance.onerror = () => {
-      this._isSpeaking.set(false);
-      this._isPaused.set(false);
-    };
-
-    window.speechSynthesis.speak(utterance);
+  private async fetchAudio(text: string, voiceId: string): Promise<Blob> {
+    const res = await fetch(this.buildUrl(text, voiceId));
+    if (!res.ok) throw new Error(`Error al obtener audio (${res.status})`);
+    return res.blob();
   }
 
-  async speakAndRecord(text: string, voice: SpeechSynthesisVoice | null, rate = 1): Promise<void> {
-    if (!this.isSupported || !text.trim()) return;
-    this._recordingError.set('');
+  private releaseBlobUrl(): void {
+    if (this.currentBlobUrl) {
+      URL.revokeObjectURL(this.currentBlobUrl);
+      this.currentBlobUrl = null;
+    }
+  }
 
-    let stream: MediaStream;
+  async speak(text: string, voice: TtsVoice, rate: number): Promise<void> {
+    if (!text.trim()) return;
+    this.stop();
+    this._error.set('');
+    this._isLoading.set(true);
+
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true });
+      const blob = await this.fetchAudio(text.slice(0, MAX_CHARS), voice.id);
+      this.releaseBlobUrl();
+      this.currentBlobUrl = URL.createObjectURL(blob);
+
+      this.audio = new Audio(this.currentBlobUrl);
+      this.audio.playbackRate = rate;
+
+      this.audio.onplay  = () => { this._isSpeaking.set(true); this._isPaused.set(false); };
+      this.audio.onpause = () => { if (!this.audio?.ended) this._isPaused.set(true); };
+      this.audio.onended = () => { this._isSpeaking.set(false); this._isPaused.set(false); };
+      this.audio.onerror = () => {
+        this._isSpeaking.set(false);
+        this._isPaused.set(false);
+        this._error.set('Error al reproducir el audio.');
+      };
+
+      this._isLoading.set(false);
+      await this.audio.play();
     } catch {
-      // user cancelled the dialog
-      return;
-    }
-
-    // discard video tracks immediately
-    stream.getVideoTracks().forEach(t => t.stop());
-
-    if (stream.getAudioTracks().length === 0) {
-      stream.getTracks().forEach(t => t.stop());
-      this._recordingError.set('No se capturó audio. Asegúrate de activar "Compartir audio del tab" en el diálogo.');
-      return;
-    }
-
-    const chunks: BlobPart[] = [];
-    const recorder = new MediaRecorder(stream);
-
-    recorder.ondataavailable = e => {
-      if (e.data.size > 0) chunks.push(e.data);
-    };
-
-    recorder.onstop = () => {
-      const mimeType = recorder.mimeType || 'audio/webm';
-      const blob = new Blob(chunks, { type: mimeType });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `texto-a-voz.${mimeType.includes('ogg') ? 'ogg' : 'webm'}`;
-      a.click();
-      URL.revokeObjectURL(url);
-      stream.getTracks().forEach(t => t.stop());
-      this._isRecording.set(false);
+      this._isLoading.set(false);
       this._isSpeaking.set(false);
-      this._isPaused.set(false);
-    };
-
-    recorder.start();
-    this._isRecording.set(true);
-
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    if (voice) utterance.voice = voice;
-    utterance.rate = rate;
-
-    utterance.onstart = () => {
-      this._isSpeaking.set(true);
-      this._isPaused.set(false);
-    };
-    utterance.onend = () => recorder.stop();
-    utterance.onerror = () => recorder.stop();
-
-    window.speechSynthesis.speak(utterance);
+      this._error.set('No se pudo conectar con el servicio de voz. Verifica tu conexión.');
+    }
   }
 
   pause(): void {
-    if (!this.isSupported || !this._isSpeaking()) return;
-    window.speechSynthesis.pause();
-    this._isPaused.set(true);
+    if (this.audio && this._isSpeaking() && !this._isPaused()) {
+      this.audio.pause();
+      this._isPaused.set(true);
+    }
   }
 
   resume(): void {
-    if (!this.isSupported || !this._isPaused()) return;
-    window.speechSynthesis.resume();
-    this._isPaused.set(false);
+    if (this.audio && this._isPaused()) {
+      this.audio.play();
+      this._isPaused.set(false);
+    }
   }
 
   stop(): void {
-    if (!this.isSupported) return;
-    window.speechSynthesis.cancel();
+    if (this.audio) {
+      this.audio.pause();
+      this.audio.onplay = null;
+      this.audio.onpause = null;
+      this.audio.onended = null;
+      this.audio.onerror = null;
+      this.audio = null;
+    }
+    this.releaseBlobUrl();
     this._isSpeaking.set(false);
     this._isPaused.set(false);
+    this._isLoading.set(false);
+  }
+
+  async saveAudio(text: string, voice: TtsVoice): Promise<void> {
+    if (!text.trim()) return;
+    this._error.set('');
+    this._isLoading.set(true);
+
+    try {
+      const blob = await this.fetchAudio(text.slice(0, MAX_CHARS), voice.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'texto-a-voz.mp3';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      this._error.set('No se pudo descargar el audio. Verifica tu conexión.');
+    } finally {
+      this._isLoading.set(false);
+    }
   }
 }

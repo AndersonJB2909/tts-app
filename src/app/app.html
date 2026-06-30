@@ -2,127 +2,125 @@
   <div class="card">
     <h1 class="title">Texto a Voz</h1>
 
-    @if (!tts.isSupported) {
-      <p class="unsupported-msg">
-        Tu navegador no soporta síntesis de voz. Prueba con Chrome o Edge.
-      </p>
-    } @else {
-      <div class="form-group">
+    <div class="form-group">
+      <div class="label-row">
         <label for="text-input">Texto</label>
-        <textarea
-          id="text-input"
-          rows="6"
-          placeholder="Escribe aquí el texto que quieres escuchar…"
-          [value]="text()"
-          (input)="onTextChange($event)"
-        ></textarea>
+        <span class="char-count" [class.char-count--warn]="charWarning()">
+          {{ charCount() }} / 500
+        </span>
       </div>
+      <textarea
+        id="text-input"
+        rows="6"
+        placeholder="Escribe aquí el texto que quieres escuchar…"
+        [value]="text()"
+        (input)="onTextChange($event)"
+      ></textarea>
+      @if (charWarning()) {
+        <p class="char-warning">El texto supera 500 caracteres. Solo se procesarán los primeros 500.</p>
+      }
+    </div>
 
-      <div class="form-group">
-        <label for="voice-select">Voz</label>
-        @if (tts.voices().length === 0) {
-          <select id="voice-select" disabled>
-            <option>Cargando voces…</option>
-          </select>
-        } @else {
-          <select id="voice-select" (change)="onVoiceChange($event)">
-            @for (voice of tts.voices(); track voice.name; let i = $index) {
-              <option [value]="i">{{ voice.name }} ({{ voice.lang }})</option>
-            }
-          </select>
+    <div class="form-group">
+      <label for="voice-select">Voz</label>
+      <select id="voice-select" (change)="onVoiceChange($event)">
+        @for (voice of tts.voices(); track voice.id; let i = $index) {
+          <option [value]="i">{{ voice.name }} ({{ voice.lang }})</option>
         }
-      </div>
+      </select>
+    </div>
 
-      <div class="form-group">
-        <label for="rate-input">Velocidad — <span class="rate-value">{{ rate() }}x</span></label>
-        <input
-          id="rate-input"
-          type="range"
-          min="0.5"
-          max="2"
-          step="0.1"
-          [value]="rate()"
-          (input)="onRateChange($event)"
-        />
-        <div class="rate-labels">
-          <span>Lenta</span>
-          <span>Normal</span>
-          <span>Rápida</span>
-        </div>
+    <div class="form-group">
+      <label for="rate-input">Velocidad — <span class="rate-value">{{ rate() }}x</span></label>
+      <input
+        id="rate-input"
+        type="range"
+        min="0.5"
+        max="2"
+        step="0.1"
+        [value]="rate()"
+        (input)="onRateChange($event)"
+      />
+      <div class="rate-labels">
+        <span>Lenta</span>
+        <span>Normal</span>
+        <span>Rápida</span>
       </div>
+    </div>
 
-      <div class="controls">
-        <button
-          class="btn btn-play"
-          [disabled]="!canSpeak()"
-          (click)="speak()"
-          title="Reproducir"
-        >
+    <div class="controls">
+      <button
+        class="btn btn-play"
+        [disabled]="!canSpeak()"
+        (click)="speak()"
+        title="Reproducir"
+      >
+        @if (tts.isLoading()) {
+          <span class="spinner"></span>
+          Cargando…
+        } @else {
           <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
             <path d="M8 5v14l11-7z"/>
           </svg>
           Reproducir
-        </button>
-
-        <button
-          class="btn btn-pause"
-          [disabled]="!canPause() && !canResume()"
-          (click)="pause()"
-          [title]="tts.isPaused() ? 'Reanudar' : 'Pausar'"
-        >
-          @if (tts.isPaused()) {
-            <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
-              <path d="M8 5v14l11-7z"/>
-            </svg>
-            Reanudar
-          } @else {
-            <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
-              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
-            </svg>
-            Pausar
-          }
-        </button>
-
-        <button
-          class="btn btn-stop"
-          [disabled]="!canStop()"
-          (click)="stop()"
-          title="Detener"
-        >
-          <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
-            <path d="M6 6h12v12H6z"/>
-          </svg>
-          Detener
-        </button>
-      </div>
-
-      <p class="status" [class.status--recording]="tts.isRecording()">
-        @if (tts.isRecording()) {
-          <span class="rec-dot"></span>
         }
-        {{ statusLabel() }}
-      </p>
+      </button>
 
-      <div class="save-section">
-        <button
-          class="btn btn-save"
-          [disabled]="!canRecord()"
-          (click)="saveAudio()"
-          title="Guardar como audio"
-        >
+      <button
+        class="btn btn-pause"
+        [disabled]="!canPause() && !canResume()"
+        (click)="pause()"
+        [title]="tts.isPaused() ? 'Reanudar' : 'Pausar'"
+      >
+        @if (tts.isPaused()) {
+          <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+          Reanudar
+        } @else {
+          <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
+            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+          </svg>
+          Pausar
+        }
+      </button>
+
+      <button
+        class="btn btn-stop"
+        [disabled]="!canStop()"
+        (click)="stop()"
+        title="Detener"
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
+          <path d="M6 6h12v12H6z"/>
+        </svg>
+        Detener
+      </button>
+    </div>
+
+    <p class="status">{{ statusLabel() }}</p>
+
+    <div class="save-section">
+      <button
+        class="btn btn-save"
+        [disabled]="!canSave()"
+        (click)="saveAudio()"
+        title="Guardar como MP3"
+      >
+        @if (tts.isLoading()) {
+          <span class="spinner"></span>
+          Descargando…
+        } @else {
           <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
             <path d="M12 16l-5-5 1.41-1.41L11 13.17V4h2v9.17l2.59-2.58L17 11l-5 5zm-7 3h14v2H5v-2z"/>
           </svg>
-          Guardar audio
-        </button>
-        <p class="save-hint">
-          En el diálogo del navegador selecciona este tab y activa
-          <strong>"Compartir audio del tab"</strong>.
-        </p>
-        @if (tts.recordingError()) {
-          <p class="recording-error">{{ tts.recordingError() }}</p>
+          Guardar MP3
         }
-      </div>
+      </button>
+    </div>
+
+    @if (tts.error()) {
+      <p class="recording-error">{{ tts.error() }}</p>
     }
   </div>
 </div>

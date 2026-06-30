@@ -1,5 +1,5 @@
 import { Component, inject, signal, computed } from '@angular/core';
-import { TtsService } from './services/tts.service';
+import { TtsService, TtsVoice } from './services/tts.service';
 
 @Component({
   selector: 'app-root',
@@ -12,21 +12,25 @@ export class App {
   readonly tts = inject(TtsService);
 
   text = signal('');
-  selectedVoice = signal<SpeechSynthesisVoice | null>(null);
+  selectedVoice = signal<TtsVoice>(this.tts.voices()[0]);
   rate = signal(1);
 
-  readonly canSpeak = computed(() => this.text().trim().length > 0 && !this.tts.isSpeaking() && !this.tts.isRecording());
-  readonly canRecord = computed(() => this.text().trim().length > 0 && !this.tts.isSpeaking() && !this.tts.isRecording());
+  readonly isBusy = computed(() => this.tts.isSpeaking() || this.tts.isLoading());
+  readonly canSpeak = computed(() => this.text().trim().length > 0 && !this.isBusy());
+  readonly canSave  = computed(() => this.text().trim().length > 0 && !this.tts.isLoading());
   readonly canPause = computed(() => this.tts.isSpeaking() && !this.tts.isPaused());
   readonly canResume = computed(() => this.tts.isPaused());
-  readonly canStop = computed(() => this.tts.isSpeaking() || this.tts.isPaused());
+  readonly canStop  = computed(() => this.tts.isSpeaking() || this.tts.isPaused());
 
   readonly statusLabel = computed(() => {
-    if (this.tts.isRecording()) return 'Grabando…';
+    if (this.tts.isLoading()) return 'Cargando…';
     if (this.tts.isPaused()) return 'Pausado';
-    if (this.tts.isSpeaking()) return 'Hablando…';
+    if (this.tts.isSpeaking()) return 'Reproduciendo…';
     return 'Listo';
   });
+
+  readonly charCount = computed(() => this.text().length);
+  readonly charWarning = computed(() => this.charCount() > 500);
 
   onTextChange(event: Event): void {
     this.text.set((event.target as HTMLTextAreaElement).value);
@@ -34,7 +38,7 @@ export class App {
 
   onVoiceChange(event: Event): void {
     const index = +(event.target as HTMLSelectElement).value;
-    this.selectedVoice.set(this.tts.voices()[index] ?? null);
+    this.selectedVoice.set(this.tts.voices()[index]);
   }
 
   onRateChange(event: Event): void {
@@ -46,11 +50,7 @@ export class App {
   }
 
   pause(): void {
-    if (this.tts.isPaused()) {
-      this.tts.resume();
-    } else {
-      this.tts.pause();
-    }
+    this.tts.isPaused() ? this.tts.resume() : this.tts.pause();
   }
 
   stop(): void {
@@ -58,6 +58,6 @@ export class App {
   }
 
   saveAudio(): void {
-    this.tts.speakAndRecord(this.text(), this.selectedVoice(), this.rate());
+    this.tts.saveAudio(this.text(), this.selectedVoice());
   }
 }
