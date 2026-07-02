@@ -42,3 +42,13 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Recursos multimedia personales (vídeos/audio) — demasiado pesados para git.
+# La estructura de carpetas y el README sí se versionan.
+/public/RecursosVisuales/*
+!/public/RecursosVisuales/README.md
+/public/RecursosDeAudio/*
+!/public/RecursosDeAudio/README.md
+
+# Claude Code local tooling (config de preview, locks de sesión)
+/.claude/

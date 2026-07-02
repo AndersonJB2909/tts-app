@@ -15,12 +15,16 @@ export class TtsService {
   private readonly _isPaused   = signal(false);
   private readonly _isRecording = signal(false);
   private readonly _error      = signal('');
+  private readonly _lastAudioBlob = signal<Blob | null>(null);
+  private readonly _lastText = signal('');
 
   readonly voices      = this._voices.asReadonly();
   readonly isSpeaking  = this._isSpeaking.asReadonly();
   readonly isPaused    = this._isPaused.asReadonly();
   readonly isRecording = this._isRecording.asReadonly();
   readonly error       = this._error.asReadonly();
+  readonly lastAudioBlob = this._lastAudioBlob.asReadonly();
+  readonly lastText      = this._lastText.asReadonly();
 
   constructor() {
     if (!this.isSupported) return;
@@ -109,6 +113,8 @@ export class TtsService {
     recorder.onstop = () => {
       const mimeType = recorder.mimeType || 'audio/webm';
       const blob = new Blob(chunks, { type: mimeType });
+      this._lastAudioBlob.set(blob);
+      this._lastText.set(text);
       const url  = URL.createObjectURL(blob);
       const a    = document.createElement('a');
       a.href     = url;

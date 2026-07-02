@@ -1,0 +1,117 @@
+<div class="card">
+  <h1 class="title">Editor de Vídeo Automático</h1>
+
+  <div class="form-group">
+    <div class="label-row">
+      <label>1. Vídeos de fondo (public/RecursosVisuales)</label>
+      <button class="btn btn-pause" (click)="refreshVideoList()" title="Volver a leer la lista de vídeos">
+        Actualizar
+      </button>
+    </div>
+    @if (editor.videoNames().length > 0) {
+      <p class="status">
+        {{ editor.videoNames().length }} vídeo(s) disponibles — la cantidad de clips se calcula
+        automáticamente según la duración del audio
+      </p>
+    }
+  </div>
+
+  <div class="form-group">
+    <label for="audio-input">2. Audio (texto a voz)</label>
+    @if (audioSourceLabel()) {
+      <p class="status">Usando: {{ audioSourceLabel() }}</p>
+    } @else {
+      <p class="status">Genera un audio en la sección de arriba o sube uno manualmente</p>
+    }
+    <input id="audio-input" type="file" accept="audio/*" (change)="onAudioFileChange($event)" />
+  </div>
+
+  <div class="form-group">
+    <label>3. Velocidad del vídeo — <span class="rate-value">{{ videoSpeed() }}x</span></label>
+    <input
+      type="range"
+      min="0.25"
+      max="4"
+      step="0.05"
+      [value]="videoSpeed()"
+      (input)="onVideoSpeedChange($event)"
+    />
+    <div class="rate-labels">
+      <span>Lenta</span>
+      <span>Normal</span>
+      <span>Rápida</span>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>
+      <input
+        type="checkbox"
+        [checked]="includeSubtitles() && subtitlesAvailable()"
+        [disabled]="!subtitlesAvailable()"
+        (change)="onIncludeSubtitlesChange($event)"
+      />
+      Incluir subtítulos
+    </label>
+    <textarea
+      rows="3"
+      placeholder="Texto para los subtítulos — se autocompleta con el de arriba, o escríbelo aquí si subiste el audio a mano"
+      [value]="captionText()"
+      (input)="onCaptionTextChange($event)"
+    ></textarea>
+  </div>
+
+  <div class="form-group">
+    <label>4. Música de fondo (public/RecursosDeAudio)</label>
+    @if (editor.musicNames().length > 0) {
+      <p class="status">{{ editor.musicNames().length }} pista(s) disponibles, en loop al 30% de volumen</p>
+    } @else {
+      <p class="status">No hay pistas en public/RecursosDeAudio — se genera sin música</p>
+    }
+    <input
+      type="password"
+      placeholder="API key de Anthropic (opcional) — para elegir la pista según el tono de la historia"
+      (input)="onApiKeyChange($event)"
+    />
+    <p class="status">
+      @if (editor.hasApiKey()) {
+        Con API key: Claude elige la pista según el tono de la historia
+      } @else {
+        Sin API key: se elige una pista al azar
+      }
+    </p>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-save" [disabled]="!canGenerate()" (click)="generate()">
+      @if (editor.isSelectingClips()) {
+        <span class="spinner"></span> Calculando clips necesarios…
+      } @else if (editor.isLoadingFfmpeg()) {
+        <span class="spinner"></span> Cargando ffmpeg…
+      } @else if (editor.isProcessing()) {
+        <span class="spinner"></span> Generando… {{ editor.progress() }}%
+      } @else {
+        Generar vídeo final
+      }
+    </button>
+  </div>
+
+  @if (editor.clipsUsed() > 0) {
+    <p class="status">Se combinaron {{ editor.clipsUsed() }} clip(s) para cubrir el audio</p>
+  }
+  @if (editor.musicUsed()) {
+    <p class="status">Música de fondo: {{ editor.musicUsed() }}</p>
+  }
+
+  @if (editor.error()) {
+    <p class="recording-error">{{ editor.error() }}</p>
+  }
+
+  @if (editor.resultUrl()) {
+    <div class="form-group">
+      <label>Resultado</label>
+      <video [src]="editor.resultUrl()" controls></video>
+      <a class="btn btn-save" [href]="editor.resultUrl()" download="video-final.mp4">Descargar vídeo</a>
+    </div>
+  }
+</div>

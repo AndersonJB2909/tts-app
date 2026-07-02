@@ -1,14 +1,10 @@
 <div class="page">
+  <div class="stack">
   <div class="card">
     <h1 class="title">Texto a Voz</h1>
 
     <div class="form-group">
-      <div class="label-row">
-        <label for="text-input">Texto</label>
-        <span class="char-count" [class.char-count--warn]="charWarning()">
-          {{ charCount() }} / 500
-        </span>
-      </div>
+      <label for="text-input">Texto</label>
       <textarea
         id="text-input"
         rows="6"
@@ -16,9 +12,6 @@
         [value]="text()"
         (input)="onTextChange($event)"
       ></textarea>
-      @if (charWarning()) {
-        <p class="char-warning">El texto supera 500 caracteres. Solo se procesarán los primeros 500.</p>
-      }
     </div>
 
     <div class="form-group">
@@ -123,5 +116,8 @@
     @if (tts.error()) {
       <p class="recording-error">{{ tts.error() }}</p>
     }
+  </div>
+
+  <app-video-editor />
   </div>
 </div>

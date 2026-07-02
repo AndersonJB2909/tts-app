@@ -25,9 +25,9 @@
                 "input": "public"
               }
             ],
-            "styles": [
-              "src/styles.css"
-            ]
+            "styles": ["src/styles.css"],
+            "webWorkerTsConfig": "tsconfig.worker.json",
+            "externalDependencies": ["node:fs", "node:path"]
           },
           "configurations": {
             "production": {

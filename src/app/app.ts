@@ -1,10 +1,11 @@
 import { Component, inject, signal, computed } from '@angular/core';
 import { TtsService, TtsVoice } from './services/tts.service';
+import { VideoEditor } from './video-editor/video-editor';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [],
+  imports: [VideoEditor],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -30,9 +31,6 @@ export class App {
     if (this.tts.isSpeaking())  return 'Reproduciendo…';
     return 'Listo';
   });
-
-  readonly charCount   = computed(() => this.text().length);
-  readonly charWarning = computed(() => this.charCount() > 500);
 
   onTextChange(event: Event): void {
     this.text.set((event.target as HTMLTextAreaElement).value);
